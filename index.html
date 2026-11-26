@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title id="dynamicTitle">Home - Classroom</title>
+  <link id="dynamicIcon" rel="icon" href="https://ssl.gstatic.com/classroom/favicon.png" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --secondary: #334155;
+      --secondary-hover: #475569;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+    #setupScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .container {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    h1 { margin: 0 0 8px; font-size: 1.4rem; }
+    p { margin: 0 0 20px; color: var(--muted); font-size: 0.9rem; }
+    .group { margin-bottom: 16px; }
+    label { display: block; font-size: 0.85rem; margin-bottom: 6px; color: var(--muted); }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .row { display: flex; gap: 10px; }
+    .row > * { flex: 1; }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: white;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary { background: var(--secondary); }
+    button.secondary:hover { background: var(--secondary-hover); }
+    .note {
+      margin-top: 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    #frameWrapper {
+      display: none;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #fff;
+    }
+    #focusStrip {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      z-index: 50;
+      background: transparent;
+    }
+  </style>
+</head>
+<body>
+
+<div id="setupScreen">
+  <div class="container">
+    <h1>Tab Cloaker &amp; Launcher</h1>
+    <p>Customize your tab disguise, panic keybind, and target site.</p>
+
+    <div class="group">
+      <label for="targetUrl">Website to Load (URL)</label>
+      <input type="url" id="targetUrl" placeholder="https://en.wikipedia.org" value="https://en.wikipedia.org" />
+    </div>
+
+    <div class="group">
+      <label for="preset">Tab Disguise Presets</label>
+      <select id="preset">
+        <option value="custom">Custom...</option>
+        <option value="classroom" selected>Google Classroom</option>
+        <option value="docs">Google Docs</option>
+        <option value="drive">Google Drive</option>
+        <option value="canvas">Canvas Dashboard</option>
+      </select>
+    </div>
+
+    <div class="row group">
+      <div>
+        <label for="tabTitle">Custom Tab Name</label>
+        <input type="text" id="tabTitle" value="Home - Classroom" />
+      </div>
+      <div>
+        <label for="panicKey">Panic Keybind</label>
+        <input type="text" id="panicKey" value="`" readonly title="Click and press any key" />
+      </div>
+    </div>
+
+    <div class="group">
+      <label for="tabIcon">Custom Tab Icon (Favicon URL)</label>
+      <input type="url" id="tabIcon" value="https://ssl.gstatic.com/classroom/favicon.png" />
+    </div>
+
+    <div class="group">
+      <label for="panicUrl">Panic Redirect URL</label>
+      <input type="url" id="panicUrl" value="https://classroom.google.com" />
+    </div>
+
+    <div class="row">
+      <button id="blankBtn">Open in about:blank</button>
+      <button id="launchBtn" class="secondary">Open in Current Tab</button>
+    </div>
+
+    <div class="note">
+      <strong>Shortcuts:</strong> Press your <strong>Panic Keybind</strong> anytime to switch to your Panic URL. If using Current Tab mode, press <strong>Alt + S</strong> to reopen this menu.
+    </div>
+  </div>
+</div>
+
+<div id="frameWrapper">
+  <div id="focusStrip" title="Click top edge to refocus keybinds"></div>
+  <iframe id="siteFrame" allowfullscreen></iframe>
+</div>
+
+<script>
+  const presets = {
+    classroom: {
+      title: "Home - Classroom",
+      icon: "https://ssl.gstatic.com/classroom/favicon.png",
+      panic: "https://classroom.google.com"
+    },
+    docs: {
+      title: "Untitled document - Google Docs",
+      icon: "https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico",
+      panic: "https://docs.google.com"
+    },
+    drive: {
+      title: "My Drive - Google Drive",
+      icon: "https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png",
+      panic: "https://drive.google.com"
+    },
+    canvas: {
+      title: "Dashboard",
+      icon: "https://du11hjcvx0uqb.cloudfront.net/dist/images/favicon-e10d657a73.ico",
+      panic: "https://instructure.com"
+    }
+  };
+
+  const setupScreen = document.getElementById("setupScreen");
+  const frameWrapper = document.getElementById("frameWrapper");
+  const siteFrame = document.getElementById("siteFrame");
+
+  const presetEl = document.getElementById("preset");
+  const titleEl = document.getElementById("tabTitle");
+  const iconEl = document.getElementById("tabIcon");
+  const panicUrlEl = document.getElementById("panicUrl");
+  const panicKeyEl = document.getElementById("panicKey");
+  const targetUrlEl = document.getElementById("targetUrl");
+
+  const dynamicTitle = document.getElementById("dynamicTitle");
+  const dynamicIcon = document.getElementById("dynamicIcon");
+
+  function formatUrl(raw) {
+    let url = raw.trim();
+    if (!url) return "";
+    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+      url = "https://" + url;
+    }
+    return url;
+  }
+
+  function applyCloak() {
+    document.title = titleEl.value || "Home";
+    dynamicTitle.textContent = document.title;
+    if (iconEl.value.trim()) {
+      dynamicIcon.href = iconEl.value.trim();
+    }
+  }
+
+  function saveSettings() {
+    localStorage.setItem("tabCloakerConfig", JSON.stringify({
+      targetUrl: targetUrlEl.value,
+      title: titleEl.value,
+      icon: iconEl.value,
+      panicUrl: panicUrlEl.value,
+      panicKey: panicKeyEl.value
+    }));
+    applyCloak();
+  }
+
+  function loadSettings() {
+    const saved = JSON.parse(localStorage.getItem("tabCloakerConfig") || "null");
+    if (saved) {
+      targetUrlEl.value = saved.targetUrl || targetUrlEl.value;
+      titleEl.value = saved.title || titleEl.value;
+      iconEl.value = saved.icon || iconEl.value;
+      panicUrlEl.value = saved.panicUrl || panicUrlEl.value;
+      panicKeyEl.value = saved.panicKey || panicKeyEl.value;
+    }
+    applyCloak();
+  }
+  loadSettings();
+
+  presetEl.addEventListener("change", () => {
+    const p = presets[presetEl.value];
+    if (p) {
+      titleEl.value = p.title;
+      iconEl.value = p.icon;
+      panicUrlEl.value = p.panic;
+      saveSettings();
+    }
+  });
+
+  panicKeyEl.addEventListener("keydown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    panicKeyEl.value = e.key;
+    saveSettings();
+  });
+
+  [targetUrlEl, titleEl, iconEl, panicUrlEl].forEach(el => {
+    el.addEventListener("input", () => {
+      if (el === titleEl || el === iconEl || el === panicUrlEl) {
+        presetEl.value = "custom";
+      }
+      saveSettings();
+    });
+  });
+
+  document.getElementById("blankBtn").addEventListener("click", () => {
+    saveSettings();
+    const url = formatUrl(targetUrlEl.value);
+    const panicDest = formatUrl(panicUrlEl.value);
+    if (!url) return;
+
+    const win = window.open("about:blank", "_blank");
+    if (!win) {
+      alert("Pop-up blocked! Allow pop-ups for this site to use about:blank mode.");
+      return;
+    }
+
+    const doc = win.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>${titleEl.value.replace(/</g, "&lt;")}</title>
+  <link rel="icon" href="${iconEl.value.replace(/"/g, "&quot;")}" />
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+    #focus-strip { position: fixed; top: 0; left: 0; width: 100%; height: 4px; z-index: 9999; background: transparent; }
+    iframe { width: 100%; height: 100%; border: none; background: #fff; }
+  </style>
+</head>
+<body>
+  <div id="focus-strip" title="Click top edge to refocus keybinds"></div>
+  <iframe src="${url.replace(/"/g, "&quot;")}" allowfullscreen></iframe>
+  <script>
+    const panicKey = ${JSON.stringify(panicKeyEl.value)};
+    const panicUrl = ${JSON.stringify(panicDest)};
+    window.addEventListener("keydown", function(e) {
+      if (e.key === panicKey) {
+        e.preventDefault();
+        window.location.replace(panicUrl);
+      }
+    });
+  <\/script>
+</body>
+</html>`);
+    doc.close();
+  });
+
+  document.getElementById("launchBtn").addEventListener("click", () => {
+    saveSettings();
+    const url = formatUrl(targetUrlEl.value);
+    if (!url) return;
+    siteFrame.src = url;
+    setupScreen.style.display = "none";
+    frameWrapper.style.display = "block";
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (document.activeElement.tagName === "INPUT") return;
+
+    if (e.key === panicKeyEl.value) {
+      e.preventDefault();
+      const dest = formatUrl(panicUrlEl.value);
+      if (dest) window.location.replace(dest);
+    }
+
+    if (e.altKey && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      const isHidden = setupScreen.style.display === "none";
+      setupScreen.style.display = isHidden ? "flex" : "none";
+    }
+  });
+</script>
+</body>
+</html>
